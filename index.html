@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>참마음클럽 행사 진행 대시보드</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Pretendard & Jua 폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+            display: ['Jua', 'Pretendard', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+    
+    /* 모바일/데스크탑 모든 해상도에서 꽉 차고 왜곡 없는 컨테이너 */
+    .app-container {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 1024px) {
+      body {
+        overflow: hidden;
+      }
+      .app-container {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+    }
+
+    /* 커스텀 체크박스 */
+    .custom-checkbox {
+      appearance: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 2px solid #cbd5e1;
+      border-radius: 0.375rem;
+      background-color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .custom-checkbox:checked {
+      background-color: #16a34a;
+      border-color: #16a34a;
+    }
+    .custom-checkbox:checked::after {
+      content: '✔';
+      color: white;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    /* 얇은 스크롤바 */
+    .slim-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .slim-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .slim-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    /* 실시간 동기화 펄스 */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.8; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+    .sync-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #22c55e;
+      animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    @media (max-width: 639px) {
+      .main-content {
+        padding-bottom: 4.75rem;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <div class="app-container">
+    <!-- 최상단 개발자 배너 및 동기화 상태바 -->
+    <div class="bg-slate-900 text-white px-3 sm:px-5 py-1 text-[11px] sm:text-xs flex items-center justify-between shadow-sm shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 font-medium truncate">
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-600 text-white shrink-0">
+          OFFICIAL
+        </span>
+        <span class="text-slate-200 truncate">개발자: <strong class="text-white font-bold">참마음클럽 총무 김병찬</strong></span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="manualSync()" title="지금 즉시 동기화" class="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white transition bg-slate-800 px-2 py-0.5 rounded-full">
+          <span class="relative flex h-2 w-2 sync-dot">
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
+          </span>
+          <span id="sync-status-text" class="hidden xs:inline sm:inline">실시간 동기화 중</span>
+          <i data-lucide="refresh-cw" id="sync-icon" class="w-3 h-3"></i>
+        </button>
+
+        <button onclick="openConfigModal()" class="text-slate-400 hover:text-white transition p-1 rounded-lg" title="구글시트 실시간 연동 설정">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 메인 헤더 -->
+    <header class="bg-white border-b border-slate-200/80 z-30 shadow-2xs shrink-0">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <!-- 타이틀 영역 -->
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-500 to-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="heart-handshake" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 id="dashboard-title" class="text-base sm:text-xl lg:text-2xl font-display text-slate-800 tracking-tight leading-tight truncate">
+              참마음클럽 정기총회
+            </h1>
+            <p class="text-[10px] sm:text-xs text-slate-500 flex items-center gap-1 truncate">
+              <span>시트: <strong class="text-slate-700 font-medium">참마음총회진행앱데이터</strong></span>
+              <span>•</span>
+              <span id="last-updated-time">연결 중...</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- 데스크탑 카테고리 탭 -->
+        <nav class="hidden sm:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/60 shrink-0">
+          <button onclick="switchTab('schedule')" id="tab-desktop-schedule" class="tab-btn flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-brand-700 shadow-2xs">
+            <i data-lucide="list-ordered" class="w-4 h-4"></i>
+            <span>식순</span>
+          </button>
+          <button onclick="switchTab('sponsorship')" id="tab-desktop-sponsorship" class="tab-btn flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+            <i data-lucide="gift" class="w-4 h-4"></i>
+            <span>찬조</span>
+            <span id="badge-sponsorship-count" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700">0/0</span>
+          </button>
+          <button onclick="switchTab('bylaws')" id="tab-desktop-bylaws" class="tab-btn flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            <span>회칙</span>
+          </button>
+        </nav>
+
+        <!-- 관리자 인증 및 구글 시트 바로가기 버튼 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-admin-auth" onclick="openAdminModal()" class="flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition shadow-2xs">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>관리자 인증</span>
+          </button>
+
+          <a id="btn-google-sheet" href="#" target="_blank" rel="noopener noreferrer" class="hidden items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm">
+            <i data-lucide="sheet" class="w-3.5 h-3.5"></i>
+            <span>구글시트 이동</span>
+            <i data-lucide="external-link" class="w-3 h-3 opacity-80"></i>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="main-content flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden">
+      
+      <!-- 1. [식순] 카테고리 뷰 -->
+      <section id="view-schedule" class="view-section flex-1 flex flex-col min-h-0">
+        <div class="bg-gradient-to-r from-brand-600 to-emerald-600 rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 text-white shadow-sm mb-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] sm:text-[11px] font-semibold shrink-0">시트: 식순</span>
+            <h2 class="text-sm sm:text-lg font-bold truncate">전체 식순 및 진행자 안내</h2>
+          </div>
+          <div class="flex items-center gap-1.5 bg-black/15 px-2.5 py-1 rounded-xl text-xs font-bold shrink-0">
+            <span>총</span>
+            <span class="font-display text-sm sm:text-base text-amber-200"><span id="schedule-total-count">0</span>개</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-2xs border border-slate-200/80 p-2.5 sm:p-4 flex-1 min-h-0 overflow-y-auto slim-scroll">
+          <div id="schedule-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-2.5 content-start">
+            <!-- JS 동적 렌더링 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. [찬조] 카테고리 뷰 (불필요한 빈 여백 완전 제거 및 고밀도 배치) -->
+      <section id="view-sponsorship" class="view-section hidden flex-1 flex flex-col min-h-0">
+        <!-- 상단 핵심 통계 4단 요약 바 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 mb-2.5 shrink-0">
+          <div class="bg-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] sm:text-xs text-slate-500 font-medium">총 찬조금 합계</div>
+              <div class="text-base sm:text-xl lg:text-2xl font-display text-amber-600 leading-tight truncate" id="stat-sponsor-money">0원</div>
+              <div class="text-[10px] text-slate-400 truncate" id="stat-sponsor-money-sub">제출 0원 / 미제출 0원</div>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
+              <i data-lucide="coins" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] sm:text-xs text-slate-500 font-medium">찬조 건수 (제출/미제출)</div>
+              <div class="text-base sm:text-xl lg:text-2xl font-display text-slate-800 leading-tight" id="stat-sponsor-total">0건</div>
+              <div class="text-[10px] font-semibold truncate">
+                <span class="text-brand-600">제출 <span id="stat-sponsor-submitted">0</span>건</span> · 
+                <span class="text-rose-500">미제출 <span id="stat-sponsor-unsubmitted">0</span>건</span>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] sm:text-xs text-slate-500 font-medium">찬조 물품 총 수량</div>
+              <div class="text-base sm:text-xl lg:text-2xl font-display text-slate-800 leading-tight" id="stat-sponsor-items">0개</div>
+              <div class="text-[10px] font-semibold truncate">
+                <span class="text-brand-600">제출 <span id="stat-item-submitted">0</span>개</span> · 
+                <span class="text-rose-500">미제출 <span id="stat-item-unsubmitted">0</span>개</span>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <i data-lucide="package" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] sm:text-xs text-slate-500 font-medium">찬조 참여 회원수</div>
+              <div class="text-base sm:text-xl lg:text-2xl font-display text-slate-800 leading-tight" id="stat-sponsor-members">0명</div>
+              <div class="text-[10px] text-slate-400 truncate">중복 찬조 회원 통합</div>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <i data-lucide="users" class="w-4 h-4"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- 메인 2단 분할 영역 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-0">
+          
+          <!-- 좌측 5컬럼: 항목별 갯수 + 찬조자별 요약 -->
+          <div class="lg:col-span-5 flex flex-col gap-2.5 min-h-0">
+            <!-- 항목별 찬조물품 갯수 현황 (불필요한 여백 제거: content-start items-start) -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3 flex flex-col lg:max-h-[48%] min-h-0">
+              <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-1.5">
+                  <i data-lucide="boxes" class="w-4 h-4 text-purple-600"></i>
+                  <h3 class="font-bold text-slate-800 text-xs sm:text-sm">항목별 찬조물품 갯수 (제출/미제출)</h3>
+                </div>
+                <span id="item-category-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0종</span>
+              </div>
+              <div id="sponsor-item-summary" class="grid grid-cols-2 gap-1.5 content-start items-start overflow-y-auto slim-scroll pr-0.5">
+                <!-- JS 동적 렌더링 -->
+              </div>
+            </div>
+
+            <!-- 찬조자별 찬조물품 및 찬조금 요약 -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3 flex flex-col flex-1 min-h-0">
+              <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-1.5">
+                  <i data-lucide="award" class="w-4 h-4 text-amber-600"></i>
+                  <h3 class="font-bold text-slate-800 text-xs sm:text-sm">찬조자별 찬조물품 및 찬조금 요약</h3>
+                </div>
+                <span id="member-summary-total-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">합계 0원</span>
+              </div>
+              <div id="sponsor-member-summary" class="space-y-1.5 overflow-y-auto slim-scroll flex-1 pr-0.5 max-h-[260px] lg:max-h-none">
+                <!-- JS 동적 렌더링 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 우측 7컬럼: 검색/필터 + 전체 찬조 상세 테이블 -->
+          <div class="lg:col-span-7 bg-white rounded-2xl shadow-2xs border border-slate-200/80 flex flex-col min-h-0 overflow-hidden">
+            <div class="p-2 sm:px-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50 shrink-0">
+              <div class="relative flex-1 min-w-[140px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="sponsor-search" oninput="renderSponsorship()" placeholder="회원명 또는 찬조물품 검색..." class="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-brand-500 transition" />
+              </div>
+              
+              <div class="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-semibold shrink-0">
+                <button onclick="setSponsorFilter('all')" id="filter-all" class="px-2 py-1 rounded-md bg-white text-slate-800 shadow-2xs transition">전체</button>
+                <button onclick="setSponsorFilter('submitted')" id="filter-submitted" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">제출</button>
+                <button onclick="setSponsorFilter('unsubmitted')" id="filter-unsubmitted" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">미제출</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto overflow-y-auto slim-scroll flex-1">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] sm:text-xs font-bold">
+                  <tr>
+                    <th class="py-2 px-2.5 sm:px-3.5 whitespace-nowrap">회원명</th>
+                    <th class="py-2 px-2 sm:px-3.5">찬조물품</th>
+                    <th class="py-2 px-1.5 sm:px-3 text-center whitespace-nowrap">갯수</th>
+                    <th class="py-2 px-2 sm:px-3.5 text-right whitespace-nowrap">찬조금</th>
+                    <th class="py-2 px-2 sm:px-3.5 text-center w-24 sm:w-28 whitespace-nowrap">제출유무</th>
+                  </tr>
+                </thead>
+                <tbody id="sponsorship-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                  <!-- JS 동적 렌더링 -->
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bg-slate-50 border-t border-slate-200 px-3 sm:px-4 py-2 flex items-center justify-between text-xs font-bold shrink-0">
+              <span class="text-slate-600">전체 찬조 합계</span>
+              <div class="flex items-center gap-3 sm:gap-4">
+                <span class="text-purple-700" id="tfoot-total-items">물품 0개</span>
+                <span class="text-amber-600 text-xs sm:text-sm" id="tfoot-total-money">찬조금 0원</span>
+                <span class="hidden sm:inline text-[11px] text-slate-500 font-medium" id="tfoot-submit-ratio">제출 0 / 미제출 0</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 3. [회칙] 카테고리 뷰 (스마트폰에서도 한 번에 스크롤하며 편하게 열람) -->
+      <section id="view-bylaws" class="view-section hidden flex-1 flex flex-col min-h-0">
+        <div class="flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-3.5 flex-1 min-h-0">
+          <!-- 회칙 목록 (모바일에서는 컴팩트 상단 선택바, PC에서는 좌측 사이드바) -->
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-2.5 sm:p-3.5 flex flex-col shrink-0 lg:min-h-0">
+            <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 shrink-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="scale" class="w-3.5 h-3.5"></i>
+                </span>
+                <h2 class="font-bold text-slate-800 text-xs sm:text-sm">회칙 목록</h2>
+              </div>
+              <span class="text-[10px] font-medium text-slate-400">시트: 회칙</span>
+            </div>
+            
+            <div id="bylaws-list" class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-y-auto slim-scroll pb-1 lg:pb-0 lg:flex-1">
+              <!-- JS 동적 렌더링 -->
+            </div>
+          </div>
+
+          <!-- 우측/하단: 링크 내용 즉시 보기 뷰어 (모바일에서도 충분히 길게 한 번에 스크롤 열람 가능) -->
+          <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden flex flex-col flex-1 min-h-[75dvh] lg:min-h-0">
+            <div class="bg-slate-50 px-3 sm:px-4 py-2 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <i data-lucide="file-text" class="w-4 h-4 text-brand-600 shrink-0"></i>
+                <h3 id="bylaw-viewer-title" class="font-bold text-slate-800 truncate text-xs sm:text-sm">
+                  회칙 항목을 선택해주세요
+                </h3>
+              </div>
+              <a id="bylaw-external-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition shrink-0">
+                <span>전체화면 열기</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+
+            <div class="relative flex-1 bg-slate-100/70 flex flex-col min-h-0">
+              <div id="bylaw-placeholder" class="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400">
+                <i data-lucide="book-open-check" class="w-10 h-10 mb-2 text-slate-300"></i>
+                <p class="font-medium text-sm text-slate-600">목록에서 회칙을 선택하면 내용이 바로 표시됩니다.</p>
+                <p class="text-xs mt-1">구글 문서, PDF, 웹페이지 링크를 즉시 열람할 수 있습니다.</p>
+              </div>
+              <iframe id="bylaw-iframe" src="" class="hidden w-full h-full min-h-[70dvh] lg:min-h-0 flex-1 border-0 bg-white" title="회칙 상세 내용"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 모바일 전용 하단 네비게이션 바 -->
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2 py-1 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+      <div class="grid grid-cols-3 gap-1">
+        <button onclick="switchTab('schedule')" id="tab-mobile-schedule" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-brand-600 bg-brand-50 font-bold transition">
+          <i data-lucide="list-ordered" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[11px]">식순</span>
+        </button>
+        <button onclick="switchTab('sponsorship')" id="tab-mobile-sponsorship" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition relative">
+          <i data-lucide="gift" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[11px]">찬조</span>
+        </button>
+        <button onclick="switchTab('bylaws')" id="tab-mobile-bylaws" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+          <i data-lucide="book-open" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[11px]">회칙</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 관리자 인증 모달 -->
+  <div id="admin-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base sm:text-lg text-slate-800">관리자 인증</h3>
+            <p class="text-xs text-slate-500">시트 '설정' A2셀의 인증번호를 입력하세요</p>
+          </div>
+        </div>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">관리자 인증번호</label>
+          <input type="password" id="admin-code-input" onkeyup="if(event.key==='Enter') verifyAdmin()" placeholder="인증번호 입력" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-500 text-center text-lg tracking-widest font-bold" />
+        </div>
+        <button onclick="verifyAdmin()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md shadow-brand-600/20 transition">
+          인증하고 구글시트 열기 권한 얻기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 구글 시트 실시간 양방향 연동 설정 모달 -->
+  <div id="config-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
+            <i data-lucide="database-zap" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base sm:text-lg text-slate-800">구글시트 실시간 양방향 동기화 설정</h3>
+            <p class="text-xs text-slate-500">대상 시트: <strong>참마음총회진행앱데이터</strong></p>
+          </div>
+        </div>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5 text-sm">
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+          <p class="font-semibold text-slate-800 text-xs sm:text-sm">1. Google Apps Script 웹 앱 URL</p>
+          <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+          <p class="font-semibold text-slate-800 text-xs sm:text-sm">2. 구글시트 원본 URL (관리자 인증 시 바로 이동)</p>
+          <input type="url" id="sheet-url-input" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold text-xs">닫기</button>
+          <button onclick="saveConfig()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm">설정 저장 및 즉시 동기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="fixed bottom-16 sm:bottom-6 right-3 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * 참마음클럽 행사 진행 웹 대시보드 상태 및 실시간 동기화 엔진
+     * 개발자: 참마음클럽 총무 김병찬
+     */
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwopxYcp5p5Pr7fIXMcUIrcWPGKlK7E53FKiW4pzIIur_hWnyhvmLelAZy_72XkhjQ/exec';
+
+    let appState = {
+      gasWebAppUrl: localStorage.getItem('chammaeum_gas_url') || DEFAULT_GAS_URL,
+      googleSheetUrl: localStorage.getItem('chammaeum_sheet_url') || 'https://docs.google.com/spreadsheets',
+      isAdminAuthenticated: false,
+      activeTab: 'schedule',
+      activeScheduleOrder: null,
+      sponsorFilter: 'all',
+      selectedBylawIndex: 0,
+      isSyncing: false,
+      pendingUpdates: {}, // 체크박스 변경 후 서버 반영 완료 전까지 폴링 덮어쓰기 방지
+      
+      settings: {
+        adminCode: '1111',
+        title: '참마음클럽 정기총회'
+      },
+      
+      schedule: [
+        { order: '1', title: '개회선언', host: '총무 김병찬' },
+        { order: '2', title: '국민의례', host: '총무 김병찬' },
+        { order: '3', title: '내빈소개', host: '회장' },
+        { order: '4', title: '회장인사말', host: '회장' },
+        { order: '5', title: '감사보고', host: '감사' },
+        { order: '6', title: '결산보고', host: '총무 김병찬' },
+        { order: '7', title: '회칙개정', host: '의장' },
+        { order: '8', title: '임원선출', host: '의장' },
+        { order: '9', title: '찬조발표', host: '총무 김병찬' },
+        { order: '10', title: '폐회선언', host: '총무 김병찬' }
+      ],
+      
+      sponsorship: [],
+      bylaws: []
+    };
+
+    const cachedData = localStorage.getItem('chammaeum_cached_data');
+    if (cachedData) {
+      try {
+        const parsed = JSON.parse(cachedData);
+        if (parsed.settings && parsed.settings.title) appState.settings = parsed.settings;
+        if (Array.isArray(parsed.schedule) && parsed.schedule.length > 0) appState.schedule = parsed.schedule;
+        if (Array.isArray(parsed.sponsorship)) appState.sponsorship = parsed.sponsorship;
+        if (Array.isArray(parsed.bylaws)) appState.bylaws = parsed.bylaws;
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      renderAll();
+      syncFromGoogleSheet(true);
+
+      setInterval(() => {
+        if (!appState.isSyncing && appState.gasWebAppUrl) {
+          syncFromGoogleSheet(true);
+        }
+      }, 3000);
+    });
+
+    async function syncFromGoogleSheet(silent = false) {
+      if (!appState.gasWebAppUrl) {
+        appState.gasWebAppUrl = DEFAULT_GAS_URL;
+      }
+
+      appState.isSyncing = true;
+      const icon = document.getElementById('sync-icon');
+      if (icon) icon.classList.add('animate-spin');
+
+      try {
+        const response = await fetch(`${appState.gasWebAppUrl}?t=${Date.now()}`, {
+          method: 'GET',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+        const data = await response.json();
+
+        if (data && data.settings) {
+          appState.settings = data.settings;
+          if (data.sheetUrl && !localStorage.getItem('chammaeum_sheet_url')) {
+            appState.googleSheetUrl = data.sheetUrl;
+          }
+          if (Array.isArray(data.schedule)) appState.schedule = data.schedule;
+          
+          if (Array.isArray(data.sponsorship)) {
+            const now = Date.now();
+            appState.sponsorship = data.sponsorship.map(serverItem => {
+              const rowKey = String(serverItem.rowIndex);
+              const pending = appState.pendingUpdates[rowKey];
+              if (pending && (now - pending.timestamp < 8000)) {
+                return { ...serverItem, submitted: pending.submitted };
+              }
+              return serverItem;
+            });
+          }
+          
+          if (Array.isArray(data.bylaws)) appState.bylaws = data.bylaws;
+
+          localStorage.setItem('chammaeum_cached_data', JSON.stringify({
+            settings: appState.settings,
+            schedule: appState.schedule,
+            sponsorship: appState.sponsorship,
+            bylaws: appState.bylaws
+          }));
+
+          renderAll();
+          updateSyncIndicator('시트 실시간 동기화 완료');
+          if (!silent) showToast('구글 시트 최신 데이터가 즉시 반영되었습니다.', 'success');
+        }
+      } catch (error) {
+        console.error('Sync Error:', error);
+        updateSyncIndicator('동기화 재시도 중...');
+      } finally {
+        appState.isSyncing = false;
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    function manualSync() {
+      syncFromGoogleSheet(false);
+    }
+
+    function updateSyncIndicator(text) {
+      const statusEl = document.getElementById('sync-status-text');
+      if (statusEl) statusEl.textContent = text;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+      const timeEl = document.getElementById('last-updated-time');
+      if (timeEl) timeEl.textContent = `동기화: ${timeStr}`;
+    }
+
+    function renderAll() {
+      document.getElementById('dashboard-title').textContent = appState.settings.title || '참마음클럽 행사 진행 현황';
+      document.title = appState.settings.title || '참마음클럽 행사 진행 대시보드';
+
+      renderSchedule();
+      renderSponsorship();
+      renderBylaws();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // [식순] 렌더링
+    function renderSchedule() {
+      const grid = document.getElementById('schedule-grid');
+      document.getElementById('schedule-total-count').textContent = appState.schedule.length;
+
+      if (appState.schedule.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-slate-400">등록된 식순 데이터가 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = appState.schedule.map((item) => {
+        const isCurrent = appState.activeScheduleOrder === String(item.order);
+        return `
+          <div onclick="toggleCurrentSchedule('${escapeHtml(item.order)}')" class="cursor-pointer rounded-xl border px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2 transition-all ${isCurrent ? 'bg-brand-50 border-brand-500 ring-2 ring-brand-500/20 shadow-xs' : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/80'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-display text-xs sm:text-sm shrink-0 ${isCurrent ? 'bg-brand-600 text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-700'}">
+                ${escapeHtml(item.order)}
+              </span>
+              <div class="min-w-0 flex items-center gap-1.5">
+                <span class="font-bold text-slate-800 text-xs sm:text-base truncate ${isCurrent ? 'text-brand-800' : ''}">
+                  ${escapeHtml(item.title)}
+                </span>
+                ${isCurrent ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-brand-600 text-white rounded-full animate-pulse shrink-0">진행중</span>' : ''}
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0 ${isCurrent ? 'bg-brand-200/80 text-brand-900' : 'bg-white border border-slate-200/80 text-slate-600'}">
+              <i data-lucide="mic" class="w-3 h-3 text-brand-600"></i>
+              ${escapeHtml(item.host || '-')}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleCurrentSchedule(order) {
+      appState.activeScheduleOrder = (appState.activeScheduleOrder === String(order)) ? null : String(order);
+      renderSchedule();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // [찬조] 렌더링
+    function setSponsorFilter(filter) {
+      appState.sponsorFilter = filter;
+      ['all', 'submitted', 'unsubmitted'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (btn) {
+          btn.className = (f === filter)
+            ? 'px-2 py-1 rounded-md bg-white text-slate-800 shadow-2xs transition'
+            : 'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderSponsorship();
+    }
+
+    function renderSponsorship() {
+      const tbody = document.getElementById('sponsorship-tbody');
+      const keyword = (document.getElementById('sponsor-search')?.value || '').trim().toLowerCase();
+
+      const totalCount = appState.sponsorship.length;
+      const submittedCount = appState.sponsorship.filter(s => s.submitted).length;
+      const unsubmittedCount = totalCount - submittedCount;
+      
+      const totalMoney = appState.sponsorship.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      const submittedMoney = appState.sponsorship.filter(s => s.submitted).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      const unsubmittedMoney = totalMoney - submittedMoney;
+
+      const totalItems = appState.sponsorship.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+      const submittedItems = appState.sponsorship.filter(s => s.submitted).reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+      const unsubmittedItems = totalItems - submittedItems;
+
+      document.getElementById('badge-sponsorship-count').textContent = `${submittedCount}/${totalCount}`;
+      document.getElementById('stat-sponsor-money').textContent = `${totalMoney.toLocaleString()}원`;
+      document.getElementById('stat-sponsor-money-sub').textContent = `제출 ${submittedMoney.toLocaleString()}원 / 미제출 ${unsubmittedMoney.toLocaleString()}원`;
+      document.getElementById('stat-sponsor-total').textContent = `${totalCount}건`;
+      document.getElementById('stat-sponsor-submitted').textContent = submittedCount;
+      document.getElementById('stat-sponsor-unsubmitted').textContent = unsubmittedCount;
+      document.getElementById('stat-sponsor-items').textContent = `${totalItems.toLocaleString()}개`;
+      document.getElementById('stat-item-submitted').textContent = submittedItems.toLocaleString();
+      document.getElementById('stat-item-unsubmitted').textContent = unsubmittedItems.toLocaleString();
+
+      document.getElementById('tfoot-total-items').textContent = `물품 ${totalItems.toLocaleString()}개`;
+      document.getElementById('tfoot-total-money').textContent = `찬조금 ${totalMoney.toLocaleString()}원`;
+      document.getElementById('tfoot-submit-ratio').textContent = `제출 ${submittedCount} / 미제출 ${unsubmittedCount}`;
+
+      // 1) 항목별 갯수(전체 / 제출갯수 / 미제출갯수) 집계 (불필요한 빈 여백 없이 딱 맞게 표시)
+      const itemMap = {};
+      appState.sponsorship.forEach(s => {
+        const itemName = String(s.item || '').trim();
+        const qty = Number(s.count) || 0;
+        if (!itemName || itemName === '-' || qty === 0) return;
+        if (!itemMap[itemName]) {
+          itemMap[itemName] = { total: 0, submitted: 0, unsubmitted: 0 };
+        }
+        itemMap[itemName].total += qty;
+        if (s.submitted) {
+          itemMap[itemName].submitted += qty;
+        } else {
+          itemMap[itemName].unsubmitted += qty;
+        }
+      });
+
+      const itemEntries = Object.entries(itemMap);
+      document.getElementById('item-category-count').textContent = `${itemEntries.length}종`;
+      const itemSummaryEl = document.getElementById('sponsor-item-summary');
+      if (itemEntries.length === 0) {
+        itemSummaryEl.innerHTML = `<div class="col-span-full py-3 text-center text-xs text-slate-400">집계된 찬조 물품이 없습니다.</div>`;
+      } else {
+        itemSummaryEl.innerHTML = itemEntries.map(([name, stat]) => `
+          <div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="font-bold text-slate-800 text-xs truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+              <span class="font-display text-xs text-purple-700 shrink-0">총 ${stat.total.toLocaleString()}개</span>
+            </div>
+            <div class="flex items-center gap-1 text-[10px] font-semibold">
+              <span class="px-1.5 py-0.5 rounded bg-brand-100 text-brand-700">제출 ${stat.submitted.toLocaleString()}</span>
+              <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">미제출 ${stat.unsubmitted.toLocaleString()}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 2) 찬조자별 찬조물품 및 찬조금 집계
+      const memberMap = {};
+      appState.sponsorship.forEach(s => {
+        const mName = String(s.member || '미상').trim();
+        if (!memberMap[mName]) {
+          memberMap[mName] = { money: 0, items: [], allSubmitted: true };
+        }
+        memberMap[mName].money += (Number(s.amount) || 0);
+        if (!s.submitted) memberMap[mName].allSubmitted = false;
+        
+        const iName = String(s.item || '').trim();
+        const qty = Number(s.count) || 0;
+        if (iName && iName !== '-') {
+          memberMap[mName].items.push(`${iName}${qty > 0 ? `(${qty}개)` : ''}`);
+        }
+      });
+
+      const memberEntries = Object.entries(memberMap);
+      document.getElementById('stat-sponsor-members').textContent = `${memberEntries.length}명`;
+      document.getElementById('member-summary-total-badge').textContent = `합계 ${totalMoney.toLocaleString()}원`;
+      
+      const memberSummaryEl = document.getElementById('sponsor-member-summary');
+      if (memberEntries.length === 0) {
+        memberSummaryEl.innerHTML = `<div class="py-3 text-center text-xs text-slate-400">등록된 찬조자가 없습니다.</div>`;
+      } else {
+        memberSummaryEl.innerHTML = memberEntries.map(([mName, info]) => `
+          <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-slate-800 text-xs">${escapeHtml(mName)}</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-bold ${info.allSubmitted ? 'bg-brand-100 text-brand-700' : 'bg-rose-100 text-rose-600'}">
+                  ${info.allSubmitted ? '제출완료' : '미제출포함'}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate">
+                물품: ${info.items.length > 0 ? escapeHtml(info.items.join(', ')) : '없음'}
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-bold text-amber-600 text-xs">${info.money.toLocaleString()}원</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 3) 상세 테이블 필터링
+      const filtered = appState.sponsorship.filter(s => {
+        const matchKeyword = !keyword || 
+          String(s.member).toLowerCase().includes(keyword) || 
+          String(s.item).toLowerCase().includes(keyword);
+        const matchFilter = 
+          appState.sponsorFilter === 'all' ||
+          (appState.sponsorFilter === 'submitted' && s.submitted) ||
+          (appState.sponsorFilter === 'unsubmitted' && !s.submitted);
+        return matchKeyword && matchFilter;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">조건에 해당하는 찬조 내역이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((item) => {
+        const actualIdx = appState.sponsorship.indexOf(item);
+        return `
+          <tr class="transition-colors ${item.submitted ? 'bg-brand-50/30 hover:bg-brand-50/60' : 'hover:bg-slate-50'}">
+            <td class="py-2 px-2.5 sm:px-3.5 font-bold text-slate-800 whitespace-nowrap">
+              ${escapeHtml(item.member)}
+            </td>
+            <td class="py-2 px-2 sm:px-3.5 text-slate-700">
+              ${escapeHtml(item.item || '-')}
+            </td>
+            <td class="py-2 px-1.5 sm:px-3 text-center font-medium text-slate-700 whitespace-nowrap">
+              ${item.count ? `${Number(item.count).toLocaleString()}개` : '-'}
+            </td>
+            <td class="py-2 px-2 sm:px-3.5 text-right font-bold text-slate-800 whitespace-nowrap">
+              ${item.amount ? `${Number(item.amount).toLocaleString()}원` : '-'}
+            </td>
+            <td class="py-2 px-2 sm:px-3.5 text-center">
+              <label class="inline-flex items-center justify-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg border transition ${item.submitted ? 'bg-brand-50 border-brand-200 text-brand-700' : 'bg-rose-50/70 border-rose-200 text-rose-600'}">
+                <input type="checkbox" class="custom-checkbox" ${item.submitted ? 'checked' : ''} onchange="toggleSponsorSubmitted(${actualIdx}, this.checked)" />
+                <span class="text-[11px] sm:text-xs font-bold w-9 text-left">
+                  ${item.submitted ? '제출' : '미제출'}
+                </span>
+              </label>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 체크박스 제출 ↔ 미제출 즉시 양방향 반영 (GET + POST 이중 전송)
+    async function toggleSponsorSubmitted(index, isChecked) {
+      const target = appState.sponsorship[index];
+      if (!target) return;
+
+      const rowIndex = target.rowIndex || (index + 2);
+      const boolChecked = Boolean(isChecked);
+
+      // 1. 로컬 상태 및 화면 즉시 반영
+      target.submitted = boolChecked;
+      appState.pendingUpdates[String(rowIndex)] = {
+        submitted: boolChecked,
+        timestamp: Date.now()
+      };
+
+      localStorage.setItem('chammaeum_cached_data', JSON.stringify({
+        settings: appState.settings,
+        schedule: appState.schedule,
+        sponsorship: appState.sponsorship,
+        bylaws: appState.bylaws
+      }));
+      renderSponsorship();
+      showToast(`${target.member}님 찬조 상태: [${boolChecked ? '제출' : '미제출'}] 반영 중...`, boolChecked ? 'success' : 'info');
+
+      // 2. 구글 시트 E열 즉시 업데이트 (GET 쿼리 방식 + POST 백업 방식 모두 실행)
+      if (appState.gasWebAppUrl) {
+        appState.isSyncing = true;
+        try {
+          const queryUrl = `${appState.gasWebAppUrl}?action=toggleSponsor&rowIndex=${encodeURIComponent(rowIndex)}&submitted=${encodeURIComponent(boolChecked)}&t=${Date.now()}`;
+          await fetch(queryUrl, {
+            method: 'GET',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+
+          await fetch(appState.gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'toggleSponsor',
+              rowIndex: rowIndex,
+              member: target.member,
+              submitted: boolChecked
+            })
+          });
+
+          updateSyncIndicator(`시트 E열 [${boolChecked ? '제출' : '미제출'}] 저장됨`);
+        } catch (err) {
+          console.error('Sheet update failed:', err);
+          showToast('구글시트 전송 중 오류가 발생했습니다.', 'error');
+        } finally {
+          setTimeout(() => { appState.isSyncing = false; }, 1200);
+        }
+      }
+    }
+
+    // [회칙] 렌더링 (스마트폰 가로 컴팩트 탭 + 한눈에 스크롤 열람)
+    function renderBylaws() {
+      const listEl = document.getElementById('bylaws-list');
+      if (appState.bylaws.length === 0) {
+        listEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">등록된 회칙 링크가 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = appState.bylaws.map((item, idx) => {
+        const isSelected = appState.selectedBylawIndex === idx;
+        return `
+          <button onclick="selectBylaw(${idx})" class="shrink-0 lg:w-full text-left px-3 py-2 sm:p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${isSelected ? 'bg-brand-600 border-brand-600 text-white shadow-sm' : 'bg-slate-50/90 hover:bg-slate-100 border-slate-200/80 text-slate-700'}">
+            <div class="min-w-0">
+              <div class="text-[10px] opacity-75">회칙 ${idx + 1}</div>
+              <div class="font-bold text-xs sm:text-sm truncate max-w-[180px] lg:max-w-none">${escapeHtml(item.title)}</div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 shrink-0 hidden lg:block ${isSelected ? 'text-white' : 'text-slate-400'}"></i>
+          </button>
+        `;
+      }).join('');
+
+      if (appState.bylaws[appState.selectedBylawIndex]) {
+        loadBylawViewer(appState.selectedBylawIndex);
+      }
+    }
+
+    function selectBylaw(idx) {
+      appState.selectedBylawIndex = idx;
+      renderBylaws();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function loadBylawViewer(idx) {
+      const item = appState.bylaws[idx];
+      if (!item) return;
+
+      const titleEl = document.getElementById('bylaw-viewer-title');
+      const linkBtn = document.getElementById('bylaw-external-link');
+      const placeholder = document.getElementById('bylaw-placeholder');
+      const iframe = document.getElementById('bylaw-iframe');
+
+      titleEl.textContent = item.title;
+      
+      if (item.link) {
+        let embedUrl = item.link.trim();
+        if (embedUrl.includes('docs.google.com/document/d/') && !embedUrl.includes('/preview')) {
+          embedUrl = embedUrl.replace(/\/edit.*$/, '/preview');
+        } else if (embedUrl.includes('drive.google.com/file/d/') && !embedUrl.includes('/preview')) {
+          embedUrl = embedUrl.replace(/\/view.*$/, '/preview');
+        }
+
+        linkBtn.href = item.link;
+        linkBtn.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        iframe.classList.remove('hidden');
+        if (iframe.src !== embedUrl) {
+          iframe.src = embedUrl;
+        }
+      } else {
+        linkBtn.classList.add('hidden');
+        iframe.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+      }
+    }
+
+    // 탭 전환
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const tabs = ['schedule', 'sponsorship', 'bylaws'];
+
+      tabs.forEach(t => {
+        const section = document.getElementById(`view-${t}`);
+        if (t === tabName) {
+          section.classList.remove('hidden');
+        } else {
+          section.classList.add('hidden');
+        }
+
+        const dBtn = document.getElementById(`tab-desktop-${t}`);
+        if (dBtn) {
+          dBtn.className = (t === tabName)
+            ? 'tab-btn flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-brand-700 shadow-2xs'
+            : 'tab-btn flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+        }
+
+        const mBtn = document.getElementById(`tab-mobile-${t}`);
+        if (mBtn) {
+          mBtn.className = (t === tabName)
+            ? 'flex flex-col items-center justify-center py-1.5 rounded-xl text-brand-600 bg-brand-50 font-bold transition'
+            : 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition';
+        }
+      });
+    }
+
+    // 관리자 인증
+    function openAdminModal() {
+      document.getElementById('admin-code-input').value = '';
+      document.getElementById('admin-modal').classList.remove('hidden');
+      document.getElementById('admin-modal').classList.add('flex');
+      setTimeout(() => document.getElementById('admin-code-input').focus(), 100);
+    }
+
+    function closeAdminModal() {
+      document.getElementById('admin-modal').classList.add('hidden');
+      document.getElementById('admin-modal').classList.remove('flex');
+    }
+
+    function verifyAdmin() {
+      const inputCode = document.getElementById('admin-code-input').value.trim();
+      const validCode = String(appState.settings.adminCode || '1111').trim();
+
+      if (inputCode === validCode) {
+        appState.isAdminAuthenticated = true;
+        closeAdminModal();
+
+        document.getElementById('btn-admin-auth').classList.add('hidden');
+        const sheetBtn = document.getElementById('btn-google-sheet');
+        sheetBtn.href = appState.googleSheetUrl;
+        sheetBtn.classList.remove('hidden');
+        sheetBtn.classList.add('inline-flex');
+
+        showToast('관리자 인증 완료! 구글시트로 바로 이동할 수 있습니다.', 'success');
+      } else {
+        showToast('관리자 인증번호가 일치하지 않습니다. (시트 설정 A2 확인)', 'error');
+        document.getElementById('admin-code-input').value = '';
+        document.getElementById('admin-code-input').focus();
+      }
+    }
+
+    // 연동 설정 모달
+    function openConfigModal() {
+      document.getElementById('gas-url-input').value = appState.gasWebAppUrl;
+      document.getElementById('sheet-url-input').value = appState.googleSheetUrl;
+      document.getElementById('config-modal').classList.remove('hidden');
+      document.getElementById('config-modal').classList.add('flex');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('config-modal').classList.add('hidden');
+      document.getElementById('config-modal').classList.remove('flex');
+    }
+
+    function saveConfig() {
+      const gasUrl = document.getElementById('gas-url-input').value.trim();
+      const sheetUrl = document.getElementById('sheet-url-input').value.trim();
+
+      appState.gasWebAppUrl = gasUrl || DEFAULT_GAS_URL;
+      if (sheetUrl) appState.googleSheetUrl = sheetUrl;
+
+      localStorage.setItem('chammaeum_gas_url', appState.gasWebAppUrl);
+      if (sheetUrl) localStorage.setItem('chammaeum_sheet_url', sheetUrl);
+
+      if (appState.isAdminAuthenticated) {
+        document.getElementById('btn-google-sheet').href = appState.googleSheetUrl;
+      }
+
+      closeConfigModal();
+      showToast('연동 설정이 저장되었습니다. 즉시 동기화를 실행합니다.', 'success');
+      syncFromGoogleSheet(false);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColors = {
+        success: 'bg-slate-900 text-white border-brand-500',
+        error: 'bg-rose-600 text-white border-rose-400',
+        info: 'bg-slate-800 text-white border-slate-600'
+      };
+      toast.className = `${bgColors[type] || bgColors.info} border-l-4 px-3.5 py-2.5 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+  </script>
+</body>
+</html>
